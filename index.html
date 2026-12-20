@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Arcade Battles — Sakeen</title>
+<link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M32 3c2.2 0 3.5 2 3.5 5v13.5L60 36v6L35.5 36v13l7 5.2V60L32 57l-10.5 3v-5.8l7-5.2V36L4 42v-6l24.5-14.5V8c0-3 1.3-5 3.5-5z%27 fill=%27%23FFFFFF%27 stroke=%27%237d8a99%27 stroke-width=%272%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d1218;
+    --input: #05080c;
+    --line: #2b3643;
+    --text: #d9dfe6;
+    --muted: #7f8b99;
+    --red1: #e0392b;
+    --red2: #8f1a12;
+    --green: #7fd04a;
+    /* высота рабочей области = высота окна, чтобы не было прокрутки */
+    --hdr: 136px;
+    --h: min(max(calc(100vh - 28px - var(--hdr) - 10px), 520px), 900px);
+    --fs: var(--h);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 20% -10%, #1b2a3b 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 100%, #14202c 0%, transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    overflow-x: hidden;
+  }
+  body.no-select { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+  .wrap { padding: 14px 20px; }
+
+  .page { display: grid; grid-template-columns: 92px 500px var(--fs); grid-template-rows: var(--hdr) auto; gap: 10px 24px; justify-content: center; align-items: start; }
+
+  /* ---------- шапка: «Начать» и самолёт в самом верху ---------- */
+  .head-left { display: flex; gap: 16px; align-items: flex-start; min-width: 0; height: var(--hdr); }
+  .head-right { display: flex; justify-content: center; align-items: flex-start; }
+  .info { font-size: 13px; line-height: 1.4; min-width: 0; padding-top: 2px; }
+  .info .dim { color: var(--muted); }
+
+  /* ---------- левая колонка ---------- */
+  .left { display: flex; flex-direction: column; gap: 10px; height: var(--h); min-height: 0; }
+
+  .start-row { display: flex; gap: 8px; flex: none; }
+  .flagcol { width: 26px; background: #0a0e13; border: 1px solid var(--line); padding: 3px; align-self: stretch; }
+  .flagcol svg { display: block; width: 100%; }
+  .startcol { width: 160px; }
+  .btn-start {
+    width: 100%; height: 28px; font-family: inherit; font-weight: 600; font-size: 15px; line-height: 1; color: #fff; cursor: pointer;
+    background: linear-gradient(#e9473a, var(--red2)); border: 1px solid #ff7a6d; border-radius: 2px;
+    box-shadow: 0 0 10px rgba(224,57,43,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .btn-start:hover { filter: brightness(1.12); }
+  .btn-start:active { transform: translateY(1px); }
+  .btn-start:focus-visible, .dd-btn:focus-visible, .hex:focus-visible, .grip:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+  .count { text-align: center; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .card { border: 1px solid #c9d1da; background: linear-gradient(#26313e, #151c25); height: 72px; position: relative; overflow: hidden; }
+  .card canvas { position: absolute; left: 0; top: 0; }
+  .card .nm { position: absolute; right: 8px; top: 8px; font-weight: 600; font-size: 13px; }
+  .card .br { position: absolute; right: 8px; top: 28px; font-weight: 600; }
+  .card .br i { color: #f0883e; font-style: normal; font-size: 11px; }
+  .card-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; line-height: 14px; padding: 1px 4px; background: #0e141a; border: 1px solid var(--line); border-top: 0; }
+
+  .weapons { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .wcap { background: #1d2631; color: #c5ced8; padding: 2px 6px; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wbox { display: flex; align-items: center; gap: 8px; background: #0b1117; border: 1px solid var(--line); padding: 5px 6px; min-height: 46px; font-size: 12px; line-height: 14px; }
+
+  /* ---------- настройки ---------- */
+  .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  .lbl { display: block; color: var(--muted); font-size: 11.5px; line-height: 14px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fake {
+    background: var(--input); border: 1px solid #1c242d; height: 24px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between;
+    color: #9aa5b1; user-select: none; pointer-events: none; white-space: nowrap; overflow: hidden; font-size: 13px;
+  }
+  .fake .arrow { color: #5c6875; font-size: 11px; }
+  .slider { pointer-events: none; }
+  .slider .val { color: #9aa5b1; font-size: 13px; line-height: 16px; }
+  .slider .track { height: 4px; background: #2a333e; margin-top: 4px; position: relative; }
+  .slider .track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: #55606d; }
+  .toggle { display: flex; align-items: center; gap: 8px; pointer-events: none; color: #9aa5b1; font-size: 13px; }
+  .toggle .sw { width: 44px; height: 18px; background: var(--input); border: 1px solid #28323d; position: relative; }
+  .toggle .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; background: #55606d; }
+
+  /* три списка дыма + ручки перетаскивания */
+  .smoke-group { display: flex; flex-direction: column; gap: 6px; }
+  .smoke-item { display: flex; align-items: flex-end; gap: 6px; position: relative; }
+  .smoke-item > .field { flex: 1; min-width: 0; }
+  .smoke-item.dragging { z-index: 50; background: #101822; box-shadow: 0 8px 22px rgba(0,0,0,.6); outline: 1px solid #3d6aa8; outline-offset: 3px; }
+  .grip {
+    flex: none; width: 26px; height: 24px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 6px;
+    background: var(--input); border: 1px solid #2a3542; cursor: grab; touch-action: none;
+  }
+  .grip i { display: block; height: 2px; background: #6b7886; }
+  .grip:hover i, .dragging .grip i { background: #b3c0ce; }
+  .dragging .grip { cursor: grabbing; border-color: #3d6aa8; }
+
+  .dd { position: relative; }
+  .dd-btn {
+    width: 100%; height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 8px;
+    background: var(--input); color: var(--text); border: 1px solid #2a3542; font: inherit; font-size: 13px; cursor: pointer; text-align: left;
+  }
+  .dd-btn:hover, .dd.open .dd-btn { border-color: #4a5b6e; }
+  .dd-btn .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dd-btn .arrow { color: var(--muted); font-size: 11px; }
+  .sw { display: inline-block; width: 16px; height: 16px; flex: none; border: 1px solid rgba(255,255,255,.35); border-radius: 2px; position: relative; vertical-align: middle; }
+  .dd-list {
+    position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); width: max(100%, 250px); max-height: 330px; overflow-y: auto;
+    background: #0a0f15; border: 1px solid #3a4756; box-shadow: 0 12px 30px rgba(0,0,0,.65);
+  }
+  .dd-list.up { top: auto; bottom: calc(100% + 2px); }
+  .dd-list[hidden] { display: none; }
+  .dd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; cursor: pointer; }
+  .dd-row:hover { background: #18222d; }
+  .dd-row.sel { background: #1b2c44; }
+  .dd-row.custom { cursor: default; gap: 8px; border-bottom: 1px solid #1f2a36; }
+  .dd-row.custom .lbl-c { cursor: pointer; flex: none; }
+  .hex {
+    flex: 1; min-width: 0; width: 80px; height: 22px; background: var(--input); color: var(--text);
+    border: 1px solid #2f3b49; padding: 0 6px; font: 13px ui-monospace, Consolas, monospace; text-transform: uppercase;
+  }
+  .hex.bad { border-color: #d84b4b; color: #ff9d9d; }
+  .sw input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+
+  /* цели и чат */
+  .goals { color: var(--muted); font-size: 13px; line-height: 16px; }
+  .chat { flex: 1; min-height: 70px; display: flex; flex-direction: column; border: 1px solid var(--line); background: #0a0f15; }
+  .tabs { display: flex; background: #0e151c; border-bottom: 1px solid var(--line); flex: none; }
+  .tab { padding: 4px 10px; font-size: 13px; color: #aab4bf; cursor: default; }
+  .tab.on { color: #fff; border-bottom: 2px solid var(--red1); margin-bottom: -1px; }
+  .chat-log { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 4px 8px; font-size: 13px; line-height: 18px; }
+  .msg { overflow-wrap: anywhere; }
+  .msg b { font-weight: 600; }
+  .chat-in { display: flex; gap: 6px; height: 30px; flex: none; }
+  .chat-in .team { background: #1b2a1d; color: var(--green); padding: 0 14px; display: flex; align-items: center; border: 1px solid #2a3b2c; font-size: 13px; }
+  .chat-in input { flex: 1; min-width: 0; background: var(--input); border: 1px solid #1c242d; color: var(--text); padding: 0 8px; font: inherit; }
+  .chat-in .send { background: #1d2631; color: #9aa5b1; padding: 0 16px; display: flex; align-items: center; border: 1px solid #2a3542; font-size: 13px; }
+
+  /* ---------- правая часть ---------- */
+  .right { height: var(--h); display: flex; flex-direction: column; align-items: center; }
+  .teambar {
+    flex: none; width: 420px; max-width: 100%; height: 10px;
+    background: linear-gradient(90deg, #2f9a2f 0 50%, #cc2a2a 50% 100%);
+    clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
+  }
+  .field-wrap {
+    position: relative; flex: none; width: var(--fs); height: var(--fs); max-width: 100%;
+    border: 1px solid #3a4756; background: #1b2330;
+    box-shadow: 0 0 0 1px #05080c, 0 18px 50px rgba(0,0,0,.5);
+    overflow: hidden;
+  }
+  #game { display: block; width: 100%; height: 100%; }
+  .hint {
+    position: absolute; left: 10px; bottom: 8px; margin: 0; padding: 3px 8px; border-radius: 3px;
+    background: rgba(8,12,17,.6); color: #9fb0c2; font-size: 12px; pointer-events: none;
+  }
+  .hint:empty { display: none; }
+  .hint kbd { background: #1d2631; border: 1px solid #36424f; border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; font: 11.5px ui-monospace, Consolas, monospace; color: #cfd7df; }
+
+
+  /* ---------- выбор языка (выпадающий список слева сверху) ---------- */
+  .lang { grid-column: 1; grid-row: 1; width: 92px; align-self: start; }
+  .head-left { grid-column: 2; grid-row: 1; }
+  .head-right { grid-column: 3; grid-row: 1; }
+  .left { grid-column: 2; grid-row: 2; }
+  .right { grid-column: 3; grid-row: 2; }
+  .lang .dd-btn { height: 34px; padding: 0 8px; gap: 6px; font-size: 14px; font-weight: 600; }
+  .lang .dd-btn .cur { display: flex; }
+  .lang .dd-btn .name { flex: 1; }
+  .lang .dd-list { width: 190px; max-height: none; }
+  .lang .dd-row { justify-content: flex-start; gap: 12px; padding: 8px 12px; font-size: 15px; color: #c9d1da; border-left: 3px solid transparent; }
+  .lang .dd-row.sel { border-left-color: #2fc4ee; background: #101c27; color: #4cc3f5; font-weight: 600; }
+  .lflag { width: 26px; height: 17px; flex: none; display: block; border: 1px solid rgba(255,255,255,.25); }
+  .lang .dd-row .lflag { width: 34px; height: 22px; }
+  .ficon { height: 14px; width: auto; flex: none; border: 1px solid rgba(255,255,255,.3); }
+
+  /* кнопка «Отмена» */
+  .btn-start.cancel { background: linear-gradient(#4d5967, #252d37); border-color: #8795a5; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
+
+  /* списки с выбором (тип дыма) и пункт «Отключить» */
+  .dd-row[hidden], .smoke-item[hidden] { display: none; }
+  .sw.off { background: linear-gradient(135deg, transparent 43%, #d84b4b 43% 57%, transparent 57%); }
+  .smoke-group.single .grip { display: none; }
+
+  /* переключатель «Повреждённый самолёт» над полем */
+  .right { position: relative; }
+  .plane-toggle { position: absolute; top: -34px; left: 0; right: 0; min-height: 28px; display: flex; justify-content: center; align-items: center; gap: 8px 30px; flex-wrap: wrap; }
+  .field-wrap.fly3 { cursor: crosshair; }
+  .field-wrap.looking { cursor: grabbing; }
+  .ptoggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; color: #c5ced8; font-size: 13px; user-select: none; position: relative; }
+  .ptoggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .ptoggle .trk { width: 44px; height: 20px; background: var(--input); border: 1px solid #2f3b49; position: relative; flex: none; transition: border-color .15s, background .15s; }
+  .ptoggle .trk::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; background: #55606d; transition: transform .15s, background .15s; }
+  .ptoggle input:checked + .trk { border-color: #b8501f; background: #2a1710; }
+  .ptoggle input:checked + .trk::after { transform: translateX(24px); background: #ff8a3d; }
+  .ptoggle input:focus-visible + .trk { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+  .ptoggle .st { color: var(--muted); min-width: 32px; }
+  .ptoggle input:checked ~ .st { color: #ff8a3d; }
+
+  /* узкие окна: колонки друг под другом (прокрутка допустима) */
+  @media (max-width: 1200px) {
+    .page { grid-template-columns: minmax(0, 560px); grid-template-rows: auto; }
+    .lang, .head-left, .head-right, .left, .right { grid-column: 1; grid-row: auto; }
+    .head-right { display: none; }
+    .head-left { height: auto; }
+    .left { height: auto; }
+    .chat { min-height: 220px; }
+    .right { height: auto; }
+    .plane-toggle { position: static; height: auto; margin-bottom: 8px; }
+    .field-wrap { width: min(100%, 820px); height: auto; aspect-ratio: 1 / 1; }
+  }
+  @media (max-width: 560px) {
+    .head-left { flex-wrap: wrap; }
+    .settings { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+ <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+   <clipPath id="ukS"><path d="M0,0 v30 h60 v-30 z"/></clipPath>
+   <clipPath id="ukT"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath>
+ </defs></svg>
+ <div class="page">
+
+  <!-- ВЫБОР ЯЗЫКА -->
+  <div class="lang dd" id="dd-lang"></div>
+
+  <!-- ШАПКА -->
+  <header class="head-left">
+      <div class="start-row">
+        <div class="flagcol" aria-hidden="true">
+          <svg viewBox="0 0 22 16"><rect width="22" height="16" fill="#fff"/><rect y="2" width="22" height="2.2" fill="#2c5fb8"/><rect y="11.8" width="22" height="2.2" fill="#2c5fb8"/>
+            <g fill="none" stroke="#2c5fb8" stroke-width=".8"><path d="M11 4.8 14.2 10.4H7.8Z"/><path d="M11 11.2 7.8 5.6h6.4Z"/></g></svg>
+        </div>
+        <div class="startcol">
+          <button class="btn-start" id="startBtn" type="button">Начать</button>
+          <div class="count">3/3</div>
+          <div class="card">
+            <canvas id="cardPlane" width="120" height="72" aria-hidden="true"></canvas>
+            <div class="nm">Sakeen</div>
+            <div class="br">3.7 <i>◆</i></div>
+          </div>
+          <div class="card-foot"><span>☻ 2</span><span>1 ⚙</span></div>
+        </div>
+      </div>
+      <div class="info">
+        <div data-i18n="mode">Аркадные бои, [Штурмовка] Юго-Восточный мегаполис</div>
+        <div><span class="dim" data-i18n="cond">Условия:</span> <span data-i18n="condVal">День, Тонкая облачность</span></div>
+        <div><span class="dim" data-i18n="timeLeft">Времени осталось:</span> 24:40</div>
+      </div>
+  </header>
+  <div class="head-right"><div class="teambar" aria-hidden="true"></div></div>
+
+  <!-- ЛЕВАЯ ПАНЕЛЬ -->
+  <section class="left">
+      <div class="weapons">
+        <div>
+          <div class="wcap" data-i18n="wOrd">Подвесное оружие</div>
+          <div class="wbox">
+            <svg width="28" height="24" viewBox="0 0 34 30" aria-hidden="true"><path d="M3 22c6-12 18-16 29-14-3 10-11 18-24 20z" fill="#5d7a92"/><path d="M8 24l7-7" stroke="#cfe3f2" stroke-width="1.5"/></svg>
+            <span data-i18n="wOrdVal">Без подвесного...</span>
+          </div>
+        </div>
+        <div>
+          <div class="wcap" data-i18n="wMg1">Пулемёт 7.92 мм</div>
+          <div class="wbox">
+            <svg width="28" height="24" viewBox="0 0 34 30" aria-hidden="true"><g fill="#c9a24a"><rect x="6" y="3" width="4" height="24" rx="2"/><rect x="15" y="3" width="4" height="24" rx="2"/><rect x="24" y="3" width="4" height="24" rx="2"/></g></svg>
+            <span data-i18n="wStd">Стандарт</span>
+          </div>
+        </div>
+        <div>
+          <div class="wcap" data-i18n="wMg2">Пулемёт 13 мм</div>
+          <div class="wbox">
+            <svg width="28" height="24" viewBox="0 0 34 30" aria-hidden="true"><g fill="#c9a24a"><rect x="6" y="1" width="4" height="28" rx="2"/><rect x="15" y="1" width="4" height="28" rx="2"/><rect x="24" y="1" width="4" height="28" rx="2"/></g></svg>
+            <span data-i18n="wStd">Стандарт</span>
+          </div>
+        </div>
+      </div>
+
+    <div class="settings">
+      <div class="col">
+        <div class="field"><span class="lbl" data-i18n="camo">Камуфляж</span><div class="fake"><span data-i18n="camoVal">Стандартный</span></div></div>
+        <div class="field"><span class="lbl" data-i18n="customCamo">Пользовательский камуфляж</span><div class="fake">template_s_199 <span class="arrow">▾</span></div></div>
+        <div class="field"><span class="lbl" data-i18n="conv">Сведение оружия (м)</span><div class="fake"><span data-i18n="none">Нет</span> <span class="arrow">▾</span></div></div>
+        <div class="field"><span class="lbl" data-i18n="fuelMin">Количество топлива (мин.)</span><div class="fake"><span data-i18n="fuelMinVal">Минимальная загрузка (</span> <span class="arrow">▾</span></div></div>
+        <div class="field slider"><span class="lbl" data-i18n="fuelCustom">Настраиваемое количество топлива</span><div class="val" data-i18n="fuelVal">30% (17м.)</div><div class="track"></div></div>
+        <div class="field"><span class="lbl" data-i18n="rememberBase">Запомнить тип базы появления</span><div class="toggle"><span class="sw"></span><span data-i18n="no">Нет</span></div></div>
+      </div>
+      <div class="col">
+        <div class="field"><span class="lbl" data-i18n="spawn">База появления</span><div class="fake"><span data-i18n="spawnVal">Авто (Истребители)</span> <span class="arrow">▾</span></div></div>
+        <div class="field"><span class="lbl" data-i18n="smokeType">Тип пилотажного дыма</span><div class="dd" id="dd-type"></div></div>
+
+        <!-- Списки цветов. Какие из них видны — зависит от типа дыма. Порядок можно менять, удерживая ручку слева -->
+        <div class="smoke-group" id="smokeGroup">
+          <div class="smoke-item">
+            <button class="grip" type="button" data-i18n-aria="gripAria" data-i18n-title="gripTitle" aria-label="Перетащить: изменить порядок списков" title="Удерживайте и тяните"><i></i><i></i><i></i></button>
+            <div class="field"><span class="lbl" data-i18n="smokeLeft">Дым с левого крыла</span><div class="dd" id="dd-left"></div></div>
+          </div>
+          <div class="smoke-item">
+            <button class="grip" type="button" data-i18n-aria="gripAria" data-i18n-title="gripTitle" aria-label="Перетащить: изменить порядок списков" title="Удерживайте и тяните"><i></i><i></i><i></i></button>
+            <div class="field"><span class="lbl" data-i18n="smokeTail">Дым с хвоста</span><div class="dd" id="dd-tail"></div></div>
+          </div>
+          <div class="smoke-item">
+            <button class="grip" type="button" data-i18n-aria="gripAria" data-i18n-title="gripTitle" aria-label="Перетащить: изменить порядок списков" title="Удерживайте и тяните"><i></i><i></i><i></i></button>
+            <div class="field"><span class="lbl" data-i18n="smokeRight">Дым с правого крыла</span><div class="dd" id="dd-right"></div></div>
+          </div>
+        </div>
+        <div class="field" id="flagField" hidden><span class="lbl" data-i18n="flagLbl">Флаг</span><div class="dd" id="dd-flag"></div></div>
+      </div>
+    </div>
+
+    <div class="goals" data-i18n="goals">Цели миссии</div>
+    <div class="chat">
+      <div class="tabs"><div class="tab on" data-i18n="chat">Чат</div><div class="tab" data-i18n="battle">Сражение</div></div>
+      <div class="chat-log"></div>
+    </div>
+    <div class="chat-in" aria-hidden="true">
+      <div class="team" data-i18n="team">Команда</div>
+      <input type="text" tabindex="-1" disabled>
+      <div class="send" data-i18n="send">Отправить</div>
+    </div>
+  </section>
+
+  <!-- ПРАВАЯ ЧАСТЬ: ИГРОВОЕ ПОЛЕ -->
+  <section class="right">
+    <div class="plane-toggle">
+      <label class="ptoggle">
+        <input type="checkbox" id="dimToggle">
+        <span class="trk"></span>
+        <span data-i18n="fieldLbl">Поле</span>
+        <span class="st" id="dimState">2D</span>
+      </label>
+      <label class="ptoggle">
+        <input type="checkbox" id="dmgToggle">
+        <span class="trk"></span>
+        <span data-i18n="damaged">Повреждённый самолёт</span>
+        <span class="st" id="dmgState">Выкл</span>
+      </label>
+    </div>
+    <div class="field-wrap">
+      <canvas id="game" width="820" height="820"></canvas>
+      <p class="hint" id="hint"></p>
+    </div>
+  </section>
+
+ </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Язык ---------- */
+  const I18N = {
+    ru: {
+      title: 'Аркадные бои — Sakeen', start: 'Начать', cancel: 'Отмена',
+      mode: 'Аркадные бои, [Штурмовка] Юго-Восточный мегаполис', cond: 'Условия:', condVal: 'День, Тонкая облачность', timeLeft: 'Времени осталось:',
+      wOrd: 'Подвесное оружие', wOrdVal: 'Без подвесного...', wMg1: 'Пулемёт 7.92 мм', wMg2: 'Пулемёт 13 мм', wStd: 'Стандарт',
+      camo: 'Камуфляж', camoVal: 'Стандартный', customCamo: 'Пользовательский камуфляж', conv: 'Сведение оружия (м)', none: 'Нет',
+      fuelMin: 'Количество топлива (мин.)', fuelMinVal: 'Минимальная загрузка (', fuelCustom: 'Настраиваемое количество топлива', fuelVal: '30% (17м.)',
+      rememberBase: 'Запомнить тип базы появления', no: 'Нет', spawn: 'База появления', spawnVal: 'Авто (Истребители)',
+      smokeType: 'Тип пилотажного дыма', single: 'Одноцветный', double: 'Двухцветный', triple: 'Трёхцветный',
+      smokeLeft: 'Дым с левого крыла', smokeTail: 'Дым с хвоста', smokeRight: 'Дым с правого крыла',
+      off: 'Отключить', custom: 'Свой', hexAria: 'HEX цвет', paletteAria: 'Палитра', paletteTitle: 'Выбрать цвет',
+      c_black: 'Чёрный', c_white: 'Белый', c_red: 'Красный', c_orange: 'Оранжевый', c_yellow: 'Жёлтый', c_green: 'Зелёный', c_lightblue: 'Голубой', c_blue: 'Синий', c_purple: 'Пурпурный',
+      goals: 'Цели миссии', chat: 'Чат', battle: 'Сражение', team: 'Команда', send: 'Отправить',
+      hint: 'Управление: <kbd>←</kbd> <kbd>→</kbd> — поворот, <kbd>↑</kbd> — быстрее, <kbd>↓</kbd> — медленнее',
+      damaged: 'Повреждённый самолёт', stOn: 'Вкл', stOff: 'Выкл',
+      flag: 'Флаг', flagLbl: 'Флаг', f_us: 'США', f_se: 'Швеция', f_il: 'Израиль', fieldLbl: 'Поле', alt: 'Высота', spd: 'Скорость',
+      hint3d: 'Мышь — направление полёта, <kbd>A</kbd> <kbd>D</kbd> — крен, <kbd>W</kbd> <kbd>S</kbd> — скорость, ПКМ (зажать) — камера',
+      gripAria: 'Перетащить: изменить порядок списков', gripTitle: 'Удерживайте и тяните',
+    },
+    en: {
+      title: 'Arcade Battles — Sakeen', start: 'Start', cancel: 'Cancel',
+      mode: 'Arcade Battles, [Assault] South-Eastern Megapolis', cond: 'Conditions:', condVal: 'Day, Thin clouds', timeLeft: 'Time left:',
+      wOrd: 'Suspended armament', wOrdVal: 'No ordnance...', wMg1: '7.92 mm machine gun', wMg2: '13 mm machine gun', wStd: 'Default',
+      camo: 'Camouflage', camoVal: 'Default', customCamo: 'Custom camouflage', conv: 'Weapon convergence (m)', none: 'None',
+      fuelMin: 'Fuel amount (min.)', fuelMinVal: 'Minimum load (', fuelCustom: 'Custom fuel amount', fuelVal: '30% (17 min)',
+      rememberBase: 'Remember spawn base type', no: 'No', spawn: 'Spawn base', spawnVal: 'Auto (Fighters)',
+      smokeType: 'Aerobatic smoke type', single: 'Single-color', double: 'Two-color', triple: 'Three-color',
+      smokeLeft: 'Smoke from left wing', smokeTail: 'Smoke from tail', smokeRight: 'Smoke from right wing',
+      off: 'Disable', custom: 'Custom', hexAria: 'HEX color', paletteAria: 'Palette', paletteTitle: 'Pick a color',
+      c_black: 'Black', c_white: 'White', c_red: 'Red', c_orange: 'Orange', c_yellow: 'Yellow', c_green: 'Green', c_lightblue: 'Light blue', c_blue: 'Blue', c_purple: 'Purple',
+      goals: 'Mission objectives', chat: 'Chat', battle: 'Battle', team: 'Team', send: 'Send',
+      hint: 'Controls: <kbd>←</kbd> <kbd>→</kbd> — turn, <kbd>↑</kbd> — faster, <kbd>↓</kbd> — slower',
+      damaged: 'Damaged aircraft', stOn: 'On', stOff: 'Off',
+      flag: 'Flag', flagLbl: 'Flag', f_us: 'USA', f_se: 'Sweden', f_il: 'Israel', fieldLbl: 'Field', alt: 'Alt', spd: 'Speed',
+      hint3d: 'Mouse — steer, <kbd>A</kbd> <kbd>D</kbd> — roll, <kbd>W</kbd> <kbd>S</kbd> — speed, hold RMB — camera',
+      gripAria: 'Drag to reorder the lists', gripTitle: 'Press, hold and drag',
+    },
+  };
+  let lang = 'en';
+  const t = k => I18N[lang][k];
+  const hooks = [];           // функции, которые перерисовывают текст при смене языка
+
+  function applyLang(l) {
+    lang = l;
+    document.documentElement.lang = l;
+    document.title = t('title');
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+    document.querySelectorAll('[data-i18n-title]').forEach(el => el.setAttribute('title', t(el.dataset.i18nTitle)));
+    hooks.forEach(h => h());
+  }
+
+  /* ---------- Цвета дыма ---------- */
+  // Порядок в списке: «Отключить» (только трёхцветный), «Свой», затем чёрный, белый, потом цвета радуги
+  const PRESETS = [
+    ['black',     '#000000'],
+    ['white',     '#FFFFFF'],
+    ['red',       '#E53935'],
+    ['orange',    '#FB8C00'],
+    ['yellow',    '#FDD835'],
+    ['green',     '#43A047'],
+    ['lightblue', '#4FC3F7'],
+    ['blue',      '#2F6FE4'],
+    ['purple',    '#9B1FC1'],
+  ];
+  const HEX_RE = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+  const normHex = v => {
+    const m = HEX_RE.exec(v.trim());
+    if (!m) return null;
+    let h = m[1];
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    return '#' + h.toUpperCase();
+  };
+
+  // null = «Отключить»
+  const smoke = { left: '#FFFFFF', tail: '#FFFFFF', right: '#FFFFFF' };
+  const MODE_KEYS = { single: ['tail'], double: ['left', 'right'], triple: ['left', 'tail', 'right'], flag: [] };
+  let smokeMode = 'single';
+  const group = document.getElementById('smokeGroup');
+  const visSib = (el, dir) => {
+    let n = dir < 0 ? el.previousElementSibling : el.nextElementSibling;
+    while (n && n.hidden) n = dir < 0 ? n.previousElementSibling : n.nextElementSibling;
+    return n;
+  };
+
+  /* ---------- Флаги (точные пропорции, рисуются на canvas) ---------- */
+  const FLAG_COLOR = { us: '#B22234', se: '#006AA7', il: '#0038B8' };
+  let flagKind = 'us';
+  const FLAGS = {};
+  (function buildFlags() {
+    const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+    const star5 = (g, cx, cy, R) => {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? R * 0.381966 : R;
+        i ? g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      g.closePath(); g.fill();
+    };
+
+    // США: 13 полос, кантон 0.76 × 7/13, 50 звёзд (9 рядов: 6 и 5 звёзд), пропорции 1 : 1.9
+    { const H = 156, L = Math.round(H * 1.9), [c, g] = mk(L, H);
+      for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#FFFFFF' : '#B22234'; g.fillRect(0, i * H / 13, L, H / 13 + 0.6); }
+      g.fillStyle = '#3C3B6E'; g.fillRect(0, 0, 0.76 * H, 7 * H / 13 + 0.6);
+      g.fillStyle = '#FFFFFF';
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 11; i++) if ((i + j) % 2 === 0) star5(g, H * 0.063 * (i + 1), H * 0.054 * (j + 1), H * 0.0616 / 2);
+      FLAGS.us = { tex: c, w: L, h: H, ratio: 1.9 }; }
+
+    // Швеция: 5 : 8, синий #006AA7, жёлтый скандинавский крест #FECC02 (6-4-6 / 5-2-9 по ширине)
+    { const H = 150, L = 240, [c, g] = mk(L, H);
+      g.fillStyle = '#006AA7'; g.fillRect(0, 0, L, H);
+      g.fillStyle = '#FECC02'; g.fillRect(L * 5 / 16, 0, L * 2 / 16, H); g.fillRect(0, H * 4 / 10, L, H * 2 / 10);
+      FLAGS.se = { tex: c, w: L, h: H, ratio: 1.6 }; }
+
+    // Израиль: 8 : 11, две синие полосы #0038B8 и звезда Давида в центре
+    { const H = 160, L = 220, [c, g] = mk(L, H);
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, L, H);
+      g.fillStyle = '#0038B8'; g.fillRect(0, 25, L, 25); g.fillRect(0, 110, L, 25);
+      const t = 5.5 * 1.15, R = 27 - t, cx = L / 2, cy = H / 2;
+      g.strokeStyle = '#0038B8'; g.lineWidth = t; g.lineJoin = 'miter'; g.miterLimit = 10;
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        for (let i = 0; i < 3; i++) { const a = s * Math.PI / 2 + i * 2 * Math.PI / 3; const x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.closePath(); g.stroke();
+      }
+      FLAGS.il = { tex: c, w: L, h: H, ratio: 1.375 }; }
+
+    for (const k in FLAGS) { FLAGS[k].len2d = 68 * FLAGS[k].ratio; FLAGS[k].icon = FLAGS[k].tex.toDataURL(); }
+  })();
+
+  /* ---------- Иконка сайта: самолёт цвета дыма с хвоста ---------- */
+  const faviconLink = document.getElementById('favicon');
+  function planeColor() {
+    if (smokeMode === 'flag') return FLAG_COLOR[flagKind];
+    // хвост; если хвоста нет (двухцветный режим или он отключён) — цвет левого, потом правого крыла
+    for (const k of ['tail', 'left', 'right']) if (MODE_KEYS[smokeMode].includes(k) && smoke[k]) return smoke[k];
+    return '#9AA5B1';
+  }
+  function updateFavicon() {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 3c2.2 0 3.5 2 3.5 5v13.5L60 36v6L35.5 36v13l7 5.2V60L32 57l-10.5 3v-5.8l7-5.2V36L4 42v-6l24.5-14.5V8c0-3 1.3-5 3.5-5z" fill="'
+      + planeColor() + '" stroke="#7d8a99" stroke-width="2" stroke-linejoin="round"/></svg>';
+    faviconLink.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+
+  /* ---------- Выпадающие списки ---------- */
+  const openDropdowns = new Set();
+  const closeAll = except => openDropdowns.forEach(d => { if (d !== except) d.close(); });
+
+  function makePopup(root, btn, list, api) {
+    function open() {
+      closeAll(api);
+      list.hidden = false; root.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+      // открываем вверх, если снизу не хватает места
+      list.classList.remove('up'); list.style.maxHeight = '';
+      const r = root.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom - 8, above = r.top - 8;
+      const up = Math.min(list.scrollHeight, 330) > below && above > below;
+      list.classList.toggle('up', up);
+      list.style.maxHeight = Math.min(330, Math.max(120, up ? above : below)) + 'px';
+    }
+    function close() {
+      list.hidden = true; root.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
+    }
+    api.close = close;
+    openDropdowns.add(api);
+    btn.addEventListener('click', e => { e.stopPropagation(); list.hidden ? open() : close(); });
+    list.addEventListener('click', e => e.stopPropagation());
+    return close;
+  }
+
+  // простой список выбора (тип дыма, флаг)
+  function createSelect(root, options, initial, onChange, opts = {}) {
+    const label = opts.label || (o => t(o));
+    const icons = opts.icons || null;
+    let value = initial;
+    root.innerHTML = `
+      <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false">
+        <span class="name"></span><img class="ficon" alt="" hidden><span class="arrow">▾</span>
+      </button>
+      <div class="dd-list" role="listbox" hidden></div>`;
+    const btn = root.querySelector('.dd-btn');
+    const list = root.querySelector('.dd-list');
+    const btnName = btn.querySelector('.name');
+    const btnIcon = btn.querySelector('.ficon');
+    const api = {};
+    const close = makePopup(root, btn, list, api);
+    const rows = options.map(opt => {
+      const row = document.createElement('div');
+      row.className = 'dd-row';
+      row.setAttribute('role', 'option');
+      row.innerHTML = '<span></span>' + (icons ? `<img class="ficon" alt="" src="${icons[opt]}">` : '');
+      row.addEventListener('click', () => {
+        const changed = value !== opt;
+        value = opt; close(); relabel();
+        if (changed) onChange(value);
+      });
+      list.appendChild(row);
+      return row;
+    });
+    function relabel() {
+      btnName.textContent = label(value);
+      if (icons) { btnIcon.src = icons[value]; btnIcon.hidden = false; }
+      rows.forEach((row, i) => {
+        row.firstChild.textContent = label(options[i]);
+        row.classList.toggle('sel', options[i] === value);
+      });
+    }
+    api.relabel = relabel;
+    hooks.push(relabel);
+    relabel();
+    return api;
+  }
+
+  // выбор языка (флаг + «RU — русский» / «EN — english»)
+  const FLAG_SVG = {
+    ru: '<svg class="lflag" viewBox="0 0 9 6" preserveAspectRatio="none" aria-hidden="true"><rect width="9" height="2" fill="#fff"/><rect y="2" width="9" height="2" fill="#0039A6"/><rect y="4" width="9" height="2" fill="#D52B1E"/></svg>',
+    en: '<svg class="lflag" viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><g clip-path="url(#ukS)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#ukT)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>',
+  };
+  const LANG_LABEL = { ru: 'RU — русский', en: 'EN — english' };
+  function createLangSelect(root, options, initial, onChange) {
+    let value = initial;
+    root.innerHTML = `
+      <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language / Язык">
+        <span class="cur"></span><span class="name"></span><span class="arrow">▾</span>
+      </button>
+      <div class="dd-list" role="listbox" hidden></div>`;
+    const btn = root.querySelector('.dd-btn');
+    const list = root.querySelector('.dd-list');
+    const api = {};
+    const close = makePopup(root, btn, list, api);
+    const rows = options.map(opt => {
+      const row = document.createElement('div');
+      row.className = 'dd-row';
+      row.setAttribute('role', 'option');
+      row.innerHTML = FLAG_SVG[opt] + '<span>' + LANG_LABEL[opt] + '</span>';
+      row.addEventListener('click', () => { const ch = value !== opt; value = opt; close(); refresh(); if (ch) onChange(opt); });
+      list.appendChild(row);
+      return row;
+    });
+    function refresh() {
+      btn.querySelector('.cur').innerHTML = FLAG_SVG[value];
+      btn.querySelector('.name').textContent = value.toUpperCase();
+      rows.forEach((row, i) => row.classList.toggle('sel', options[i] === value));
+    }
+    refresh();
+    return api;
+  }
+
+  // список цветов дыма
+  function createDropdown(root, key, defaultIndex) {
+    let customHex = '#FFFFFF';
+    let sel = { type: 'preset', index: defaultIndex };
+    let prevSel = sel;        // последний выбор не «Отключить» — к нему возвращаемся, если «Отключить» пропало
+    const api = {};
+
+    root.innerHTML = `
+      <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false">
+        <span class="name"></span><i class="sw"></i><span class="arrow">▾</span>
+      </button>
+      <div class="dd-list" role="listbox" hidden></div>`;
+    const btn = root.querySelector('.dd-btn');
+    const list = root.querySelector('.dd-list');
+    const btnName = btn.querySelector('.name');
+    const btnSw = btn.querySelector('.sw');
+    const close = makePopup(root, btn, list, api);
+
+    // 0) «Отключить» — самый верхний пункт (виден только в трёхцветном режиме)
+    const offRow = document.createElement('div');
+    offRow.className = 'dd-row off';
+    offRow.setAttribute('role', 'option');
+    offRow.hidden = true;
+    offRow.innerHTML = '<span></span><i class="sw off"></i>';
+    offRow.addEventListener('click', () => { sel = { type: 'off' }; apply(); close(); });
+    list.appendChild(offRow);
+
+    // 1) «Свой»
+    const custom = document.createElement('div');
+    custom.className = 'dd-row custom';
+    custom.innerHTML = `
+      <span class="lbl-c"></span>
+      <input class="hex" type="text" value="#FFFFFF" maxlength="7" spellcheck="false" autocomplete="off">
+      <i class="sw"><input type="color" value="#ffffff"></i>`;
+    list.appendChild(custom);
+    const hexIn = custom.querySelector('.hex');
+    const picker = custom.querySelector('input[type=color]');
+    const customSw = custom.querySelector('.sw');
+
+    // 2) остальные цвета
+    const rows = PRESETS.map(([, hex], i) => {
+      const row = document.createElement('div');
+      row.className = 'dd-row';
+      row.setAttribute('role', 'option');
+      row.innerHTML = `<span></span><i class="sw" style="background:${hex}"></i>`;
+      row.addEventListener('click', () => { sel = { type: 'preset', index: i }; apply(); close(); });
+      list.appendChild(row);
+      return row;
+    });
+
+    custom.querySelector('.lbl-c').addEventListener('click', () => { sel = { type: 'custom' }; apply(); close(); });
+    hexIn.addEventListener('input', () => {
+      const h = normHex(hexIn.value);
+      hexIn.classList.toggle('bad', !h);
+      if (h) { customHex = h; picker.value = h.toLowerCase(); sel = { type: 'custom' }; apply(false); }
+    });
+    hexIn.addEventListener('blur', () => { hexIn.value = customHex; hexIn.classList.remove('bad'); });
+    hexIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') hexIn.blur(); });
+    picker.addEventListener('input', () => {
+      customHex = picker.value.toUpperCase();
+      hexIn.value = customHex; hexIn.classList.remove('bad');
+      sel = { type: 'custom' };
+      apply(false);
+    });
+
+    function apply(syncHexField = true) {
+      if (sel.type !== 'off') prevSel = sel;
+      const color = sel.type === 'off' ? null
+        : sel.type === 'preset' ? PRESETS[sel.index][1] : customHex;
+      smoke[key] = color;
+      btnSw.style.background = color || '';
+      btnSw.classList.toggle('off', !color);
+      customSw.style.background = customHex;
+      btnName.textContent = sel.type === 'preset' ? t('c_' + PRESETS[sel.index][0])
+        : sel.type === 'custom' ? t('custom') + ' ' + customHex : t('off');
+      if (syncHexField && document.activeElement !== hexIn) hexIn.value = customHex;
+      list.querySelectorAll('.dd-row').forEach(r => r.classList.remove('sel'));
+      (sel.type === 'off' ? offRow : sel.type === 'preset' ? rows[sel.index] : custom).classList.add('sel');
+      updateFavicon();
+    }
+
+    api.setAllowOff = allow => {
+      offRow.hidden = !allow;
+      if (!allow && sel.type === 'off') sel = prevSel;
+      apply();
+    };
+    api.relabel = () => {
+      offRow.firstChild.textContent = t('off');
+      custom.querySelector('.lbl-c').textContent = t('custom');
+      rows.forEach((row, i) => { row.firstChild.textContent = t('c_' + PRESETS[i][0]); });
+      hexIn.setAttribute('aria-label', t('hexAria'));
+      picker.setAttribute('aria-label', t('paletteAria'));
+      customSw.setAttribute('title', t('paletteTitle'));
+      apply();
+    };
+    hooks.push(api.relabel);
+    return api;
+  }
+
+  document.addEventListener('click', () => closeAll());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+
+  const dds = {
+    left:  createDropdown(document.getElementById('dd-left'),  'left',  1), // Белый
+    tail:  createDropdown(document.getElementById('dd-tail'),  'tail',  1), // Белый
+    right: createDropdown(document.getElementById('dd-right'), 'right', 1), // Белый
+  };
+
+  // Тип дыма: какие списки показывать
+  function setMode(mode) {
+    smokeMode = mode;
+    closeAll();
+    for (const k of ['left', 'tail', 'right']) {
+      document.getElementById('dd-' + k).closest('.smoke-item').hidden = !MODE_KEYS[mode].includes(k);
+      dds[k].setAllowOff(mode === 'triple');   // «Отключить» только у трёхцветного
+    }
+    document.getElementById('flagField').hidden = mode !== 'flag';
+    group.classList.toggle('single', mode === 'single');
+    updateFavicon();
+  }
+  createSelect(document.getElementById('dd-type'), ['single', 'double', 'triple', 'flag'], 'single', setMode);
+  const flagIcons = {};
+  for (const k in FLAGS) flagIcons[k] = FLAGS[k].icon;
+  createSelect(document.getElementById('dd-flag'), ['us', 'se', 'il'], 'us',
+    v => { flagKind = v; updateFavicon(); }, { label: o => t('f_' + o), icons: flagIcons });
+  setMode('single');
+
+  // язык: по умолчанию английский
+  createLangSelect(document.getElementById('dd-lang'), ['ru', 'en'], 'en', l => applyLang(l));
+
+  /* ---------- Перестановка списков (нажать на ручку, удерживать и тянуть) ---------- */
+  let drag = null;
+
+  function reorder(item, other, itemGoesBefore) {
+    const iTop = item.getBoundingClientRect().top;
+    const oTop = other.getBoundingClientRect().top;
+    group.insertBefore(...(itemGoesBefore ? [item, other] : [other, item]));
+    const iTop2 = item.getBoundingClientRect().top;
+    const oTop2 = other.getBoundingClientRect().top;
+    // перетаскиваемый блок остаётся под курсором
+    const shift = iTop2 - iTop;
+    drag.startY += shift;
+    drag.dy -= shift;
+    item.style.transform = `translateY(${drag.dy}px)`;
+    // соседний блок плавно «съезжает» на новое место
+    other.animate([{ transform: `translateY(${oTop - oTop2}px)` }, { transform: 'translateY(0)' }], { duration: 160, easing: 'ease-out' });
+  }
+
+  group.addEventListener('pointerdown', e => {
+    const grip = e.target.closest('.grip');
+    if (!grip || e.button > 0) return;
+    e.preventDefault();
+    closeAll();
+    const item = grip.closest('.smoke-item');
+    grip.setPointerCapture(e.pointerId);
+    drag = { item, startY: e.clientY, dy: 0 };
+    item.classList.add('dragging');
+    document.body.classList.add('no-select');
+  });
+
+  group.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const { item } = drag;
+    drag.dy = e.clientY - drag.startY;
+    item.style.transform = `translateY(${drag.dy}px)`;
+    for (let guard = 0; guard < 4; guard++) {
+      const r = item.getBoundingClientRect(), c = r.top + r.height / 2;
+      const prev = visSib(item, -1), next = visSib(item, 1);
+      if (prev) {
+        const pr = prev.getBoundingClientRect();
+        if (c < pr.top + pr.height / 2) { reorder(item, prev, true); continue; }
+      }
+      if (next) {
+        const nr = next.getBoundingClientRect();
+        if (c > nr.top + nr.height / 2) { reorder(item, next, false); continue; }
+      }
+      break;
+    }
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    const { item, dy } = drag;
+    item.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 140, easing: 'ease-out' });
+    item.style.transform = '';
+    item.classList.remove('dragging');
+    document.body.classList.remove('no-select');
+    drag = null;
+  }
+  group.addEventListener('pointerup', endDrag);
+  group.addEventListener('pointercancel', endDrag);
+
+  // то же самое с клавиатуры: фокус на ручке + ↑ / ↓
+  group.addEventListener('keydown', e => {
+    const grip = e.target.closest('.grip');
+    if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault(); e.stopPropagation();
+    const item = grip.closest('.smoke-item');
+    const pv = visSib(item, -1), nx = visSib(item, 1);
+    if (e.key === 'ArrowUp' && pv) group.insertBefore(item, pv);
+    if (e.key === 'ArrowDown' && nx) group.insertBefore(nx, item);
+    grip.focus();
+  });
+
+  /* ---------- Рисование самолётика ---------- */
+  // Самолёт смотрит вправо (+x). Левое крыло — сверху (−y), правое — снизу (+y).
+  const WING_L = { x: -10, y: -34 };
+  const WING_R = { x: -10, y:  34 };
+  const TAIL   = { x: -40, y:   0 };
+
+  function star(c, cx, cy, r) {
+    c.fillStyle = '#2c5fb8';
+    for (const rot of [-Math.PI / 2, Math.PI / 2]) {
+      c.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = rot + i * 2 * Math.PI / 3;
+        const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+        i ? c.lineTo(px, py) : c.moveTo(px, py);
+      }
+      c.closePath(); c.fill();
+    }
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(cx, cy, r * 0.42, 0, Math.PI * 2); c.fill();
+  }
+
+  function drawPlane(c, damaged) {
+    const olive = '#8c8c5e', edge = '#4b4b30';
+    c.lineWidth = 1; c.strokeStyle = edge;
+
+    for (const s of [-1, 1]) {
+      c.fillStyle = olive;
+      c.beginPath();
+      c.moveTo(10, s * 4); c.lineTo(-2, s * 34); c.lineTo(-12, s * 34); c.lineTo(-16, s * 4);
+      c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fff';
+      c.beginPath(); c.arc(-5, s * 19, 7, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#2c5fb8';
+      c.beginPath(); c.arc(-5, s * 19, 7, 0, Math.PI * 2); c.arc(-5, s * 19, 5.6, 0, Math.PI * 2, true); c.fill();
+      star(c, -5, s * 19, 4.4);
+      c.fillStyle = olive;
+      c.beginPath();
+      c.moveTo(-26, s * 3); c.lineTo(-34, s * 15); c.lineTo(-41, s * 15); c.lineTo(-38, s * 3);
+      c.closePath(); c.fill(); c.stroke();
+      for (let k = 0; k < 4; k++) {
+        c.fillStyle = k % 2 ? '#f2f2f2' : '#c62828';
+        const y0 = s > 0 ? 3 + k * 3 : -(3 + k * 3) - 3;
+        c.fillRect(-41, y0, 3, 3);
+      }
+    }
+
+    c.fillStyle = '#7b7b50'; c.strokeStyle = edge;
+    c.beginPath();
+    c.moveTo(32, 0);
+    c.bezierCurveTo(30, -7, 10, -8.5, -10, -5);
+    c.lineTo(-42, -1.5); c.lineTo(-42, 1.5);
+    c.lineTo(-10, 5);
+    c.bezierCurveTo(10, 8.5, 30, 7, 32, 0);
+    c.closePath(); c.fill(); c.stroke();
+
+    c.fillStyle = '#9fd0e6';
+    c.beginPath(); c.ellipse(5, 0, 7, 3.2, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.stroke();
+
+    c.strokeStyle = 'rgba(220,220,220,.55)'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(35, -13); c.lineTo(35, 13); c.stroke();
+    c.fillStyle = '#d23030';
+    c.beginPath(); c.arc(32, 0, 3.6, 0, Math.PI * 2); c.fill();
+
+    if (damaged) drawDamage(c);
+  }
+
+  // копоть, пробоины и трещины на повреждённом самолёте
+  function drawDamage(c) {
+    c.save();
+    c.fillStyle = 'rgba(15,15,12,.55)';
+    for (const s of [-1, 1]) {
+      c.beginPath(); c.ellipse(-5, s * 22, 6, 3.5, s * 0.4, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(-30, s * 9, 4, 2.2, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.beginPath(); c.ellipse(-14, 0, 12, 3, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#14110d';
+    for (const [x, y, r] of [[-8, -26, 1.7], [-2, 28, 1.5], [-6, -13, 1.3], [-9, 17, 1.4], [-34, 11, 1.1]]) {
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    }
+    c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, -24); c.lineTo(-6, -19); c.lineTo(-3, -14); c.stroke();
+    c.beginPath(); c.moveTo(-2, 24); c.lineTo(-8, 19); c.lineTo(-5, 12); c.stroke();
+    c.restore();
+  }
+
+  (function () {
+    const cc = document.getElementById('cardPlane');
+    const c = cc.getContext('2d');
+    c.translate(58, 37); c.rotate(-0.55); c.scale(0.92, 0.92);
+    drawPlane(c);
+  })();
+
+  /* ---------- Игра ---------- */
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const hint = document.getElementById('hint');
+  const startBtn = document.getElementById('startBtn');
+  const fieldWrap = document.querySelector('.field-wrap');
+  const keys = Object.create(null);
+  const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS']);
+  const OFFS = { left: WING_L, right: WING_R, tail: TAIL };
+  const TRAIL_LIFE = 3.2;
+
+  const mod = (v, m) => ((v % m) + m) % m;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const wrapA = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+
+  let plane = null;        // самолёт на 2D-поле
+  let plane3 = null;       // самолёт в 3D
+  let mode3 = false;
+  let damaged = false;
+  let particles = [], trail2 = [];     // 2D: частицы дыма и лента-флаг
+  let particles3 = [], trail3 = [];    // 3D
+  const flying = () => !!(mode3 ? plane3 : plane);
+
+  /* ===================== 2D ===================== */
+  function srcPos(x, y, a, off) {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    return { x: mod(x + off.x * ca - off.y * sa, W), y: mod(y + off.x * sa + off.y * ca, H) };
+  }
+  function emit(x, y, a, off, color) {
+    const p = srcPos(x, y, a, off);
+    particles.push({ kind: 'smoke', x: p.x, y: p.y, t: 0, life: 2.2, color });
+  }
+  function emitDamage(x, y, a, off, isTail) {
+    const p = srcPos(x, y, a, off);
+    if (Math.random() < 0.8) {
+      const big = Math.random() < 0.12;
+      particles.push({
+        kind: 'dmg', x: p.x, y: p.y, vx: rnd(-34, 34), vy: rnd(-34, 34), t: 0, life: rnd(2.6, 3.8),
+        r0: big ? rnd(5, 7) : rnd(2.5, 4.5), grow: big ? rnd(16, 22) : rnd(9, 15), dark: big ? 0 : rnd(0, 25),
+      });
+    }
+    if (!isTail && Math.random() < 0.4) particles.push({ kind: 'fuel', x: p.x, y: p.y, vx: rnd(-55, 55), vy: rnd(-55, 55), t: 0, life: rnd(0.9, 1.8), r0: rnd(1.1, 2.4) });
+    if (Math.random() < 0.06) particles.push({ kind: 'spark', x: p.x, y: p.y, vx: rnd(-90, 90), vy: rnd(-90, 90), t: 0, life: rnd(0.25, 0.55), r0: rnd(1, 1.9) });
+  }
+
+  function update2(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.t += dt;
+      if (p.t >= p.life) { particles.splice(i, 1); continue; }
+      if (p.vx !== undefined) {
+        p.x = mod(p.x + p.vx * dt, W); p.y = mod(p.y + p.vy * dt, H);
+        const d = Math.max(0, 1 - dt * (p.kind === 'dmg' ? 0.9 : 0.5));
+        p.vx *= d; p.vy *= d;
+      }
+    }
+    for (const s of trail2) s.t += dt;
+    while (trail2.length && trail2[0].t > TRAIL_LIFE) trail2.shift();
+    if (!plane) return;
+
+    const turn = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+    const up = keys.ArrowUp || keys.KeyW, down = keys.ArrowDown || keys.KeyS;
+    plane.av += (turn * 2.3 - plane.av) * Math.min(1, dt * 5);
+    plane.spd += ((190 + (up ? 110 : 0) - (down ? 80 : 0)) - plane.spd) * Math.min(1, dt * 3);
+
+    const n = Math.max(1, Math.ceil(plane.spd * dt / 3));
+    const sdt = dt / n, step = plane.spd * sdt;
+    const flagOn = !damaged && smokeMode === 'flag';
+    if (!flagOn) plane.flagGap = true;
+    for (let i = 0; i < n; i++) {
+      plane.a += plane.av * sdt;
+      plane.x = mod(plane.x + Math.cos(plane.a) * plane.spd * sdt, W);
+      plane.y = mod(plane.y + Math.sin(plane.a) * plane.spd * sdt, H);
+      if (damaged) {
+        emitDamage(plane.x, plane.y, plane.a, WING_L, false);
+        emitDamage(plane.x, plane.y, plane.a, WING_R, false);
+        emitDamage(plane.x, plane.y, plane.a, TAIL, true);
+      } else if (flagOn) {
+        // лента-флаг тянется от хвоста; флаг повторяется по длине следа
+        const p = srcPos(plane.x, plane.y, plane.a, { x: -44, y: 0 });
+        plane.s = (plane.s || 0) + step;
+        const prev = trail2[trail2.length - 1];
+        trail2.push({ x: p.x, y: p.y, a: plane.a, s: plane.s, ds: step, t: 0, f: flagKind, brk: plane.flagGap || !prev || prev.f !== flagKind });
+        plane.flagGap = false;
+      } else {
+        for (const k of MODE_KEYS[smokeMode]) if (smoke[k]) emit(plane.x, plane.y, plane.a, OFFS[k], smoke[k]);
+      }
+    }
+  }
+
+  function render2() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of particles) {
+      const k = p.t / p.life;
+      let r;
+      if (p.kind === 'dmg') {
+        const g = Math.round(14 + p.dark + k * 95);
+        ctx.globalAlpha = 0.8 * Math.pow(1 - k, 1.3);
+        ctx.fillStyle = `rgb(${g + 4},${g + 1},${Math.max(0, g - 4)})`;
+        r = p.r0 + k * p.grow;
+      } else if (p.kind === 'fuel') {
+        ctx.globalAlpha = 0.75 * (1 - k); ctx.fillStyle = '#e8d98a'; r = p.r0 * (1 - 0.3 * k);
+      } else if (p.kind === 'spark') {
+        ctx.globalAlpha = 1 - k; ctx.fillStyle = k < 0.5 ? '#ffd27a' : '#ff7a1f'; r = p.r0;
+      } else {
+        ctx.globalAlpha = 0.85 * (1 - k) * (1 - k * 0.3); ctx.fillStyle = p.color; r = 2.4 + k * 4;
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // флаг позади самолёта: тонкие полоски текстуры, повёрнутые по курсу
+    for (const sm of trail2) {
+      if (sm.brk) continue;
+      const F = FLAGS[sm.f], len = F.len2d;
+      const u1 = (sm.s % len) / len;
+      const u0 = Math.max(0, u1 - sm.ds / len);
+      const w = (u1 - u0) * len;
+      if (w <= 0.05) continue;
+      const k = sm.t / TRAIL_LIFE;
+      ctx.globalAlpha = 1 * (k < 0.65 ? 1 : (1 - k) / 0.35);
+      ctx.save();
+      ctx.translate(sm.x, sm.y); ctx.rotate(sm.a);
+      ctx.drawImage(F.tex, u0 * F.w, 0, (u1 - u0) * F.w, F.h, -w - 0.5, -34, w + 1, 68);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    if (plane) {
+      for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) {
+        const x = plane.x + dx, y = plane.y + dy;
+        if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
+        ctx.save();
+        ctx.translate(x, y); ctx.rotate(plane.a);
+        drawPlane(ctx, damaged);
+        ctx.restore();
+      }
+    }
+  }
+
+  /* ===================== 3D ===================== */
+  const F3 = 600, CX = W / 2, CY = H / 2, NEAR = 8;
+  const cam = { x: 0, y: 0, z: 0, fx: 1, fy: 0, fz: 0, rx: 0, ry: 0, rz: 1, ux: 0, uy: 1, uz: 0 };
+  let idleYaw = 0;
+
+  function setCam(px, py, pz, tx, ty, tz) {
+    let fx = tx - px, fy = ty - py, fz = tz - pz;
+    const l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
+    let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;   // right = f × Y
+    Object.assign(cam, { x: px, y: py, z: pz, fx, fy, fz, rx, ry: 0, rz, ux: -rz * fy, uy: rz * fx - rx * fz, uz: rx * fy });
+  }
+  const tc = (x, y, z) => {
+    const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+    return [dx * cam.rx + dy * cam.ry + dz * cam.rz, dx * cam.ux + dy * cam.uy + dz * cam.uz, dx * cam.fx + dy * cam.fy + dz * cam.fz];
+  };
+  const pj = c => [CX + c[0] / c[2] * F3, CY - c[1] / c[2] * F3];
+  function clipNear(poly) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      const ai = a[2] >= NEAR, bi = b[2] >= NEAR;
+      if (ai) out.push(a);
+      if (ai !== bi) { const k = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, NEAR]); }
+    }
+    return out;
+  }
+  const hash2 = (a, b) => {
+    let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+
+  // ориентация самолёта: курс ψ, тангаж θ, крен φ → векторы вперёд / вверх / вправо
+  function basis3(p) {
+    const cp = Math.cos(p.theta), sp = Math.sin(p.theta), cy = Math.cos(p.psi), sy = Math.sin(p.psi);
+    const f = [cp * cy, sp, cp * sy], r0 = [-sy, 0, cy];
+    const u0 = [r0[1] * f[2] - r0[2] * f[1], r0[2] * f[0] - r0[0] * f[2], r0[0] * f[1] - r0[1] * f[0]];
+    const c = Math.cos(p.phi), s = Math.sin(p.phi);
+    return {
+      f,
+      r: [r0[0] * c - u0[0] * s, r0[1] * c - u0[1] * s, r0[2] * c - u0[2] * s],
+      u: [u0[0] * c + r0[0] * s, u0[1] * c + r0[1] * s, u0[2] * c + r0[2] * s],
+    };
+  }
+  const toWorld = (P, B, x, y, z) => [
+    P.x + B.f[0] * x + B.u[0] * y + B.r[0] * z,
+    P.y + B.f[1] * x + B.u[1] * y + B.r[1] * z,
+    P.z + B.f[2] * x + B.u[2] * y + B.r[2] * z,
+  ];
+
+  // низкополигональная модель самолёта (x — вперёд, y — вверх, z — вправо)
+  const MODEL = (() => {
+    const faces = [];
+    const OL = [122, 122, 80], WT = [140, 140, 94], WB = [190, 190, 168], BL = [145, 200, 226];
+    const ring = (x, cy, ry, rz) => Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3 + Math.PI / 6; return [x, cy + Math.sin(a) * ry, Math.cos(a) * rz]; });
+    const tube = (rs, col, kind) => {
+      for (let k = 0; k < rs.length - 1; k++) {
+        const A = ring(...rs[k]), B = ring(...rs[k + 1]);
+        for (let i = 0; i < 6; i++) faces.push({ pts: [A[i], A[(i + 1) % 6], B[(i + 1) % 6], B[i]], col, kind });
+      }
+    };
+    const oct = (x, y, z, r) => Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * Math.PI / 5) * r, y, z + Math.sin(i * Math.PI / 5) * r]);
+    tube([[32, 0, .4, .4], [24, 0, 5, 5], [8, 0, 7.5, 7], [-14, .5, 6, 5.5], [-30, 1, 3.5, 3], [-42, 1.5, 1.5, 1.2]], OL, 'body');
+    tube([[12, 6.5, .5, .5], [4, 7.2, 3.4, 3], [-6, 6.6, 3, 2.6], [-12, 5.8, .5, .5]], BL, 'canopy');
+    for (const s of [-1, 1]) {
+      faces.push({ pts: [[10, 0, 6 * s], [-2, 0, 34 * s], [-12, 0, 34 * s], [-16, 0, 6 * s]], col: WT, col2: WB, kind: 'wing' });
+      faces.push({ pts: [[-28, 1, 3 * s], [-36, 1, 15 * s], [-42, 1, 15 * s], [-40, 1, 3 * s]], col: WT, col2: WB, kind: 'wing' });
+      faces.push({ pts: oct(-5, 0.2, 19 * s, 6.5), col: [44, 95, 184], kind: 'decal', top: true, bias: 1 });
+      faces.push({ pts: oct(-5, 0.25, 19 * s, 4.6), col: [245, 245, 245], kind: 'decal', top: true, bias: 2 });
+      faces.push({ pts: oct(-5, 0.3, 19 * s, 2.3), col: [44, 95, 184], kind: 'decal', top: true, bias: 3 });
+      // копоть на повреждённом самолёте
+      faces.push({ pts: [[2, 0.4, 11 * s], [-6, 0.4, 25 * s], [-12, 0.4, 22 * s], [-9, 0.4, 9 * s]], col: [18, 16, 12], alpha: .6, kind: 'decal', top: true, bias: 4, dmg: true });
+    }
+    faces.push({ pts: [[-28, 3, 0], [-40, 17, 0], [-44, 17, 0], [-44, 2, 0]], col: OL, kind: 'fin' });
+    faces.push({ pts: Array.from({ length: 14 }, (_, i) => [34, Math.sin(i * Math.PI / 7) * 14, Math.cos(i * Math.PI / 7) * 14]), col: [210, 210, 210], alpha: .17, kind: 'prop' });
+    return faces;
+  })();
+
+  const SUN = (() => { const v = [0.35, 0.85, 0.4], l = Math.hypot(...v); return v.map(c => c / l); })();
+  const FOG = [168, 205, 232];
+
+  function newPlane3() {
+    return { x: 0, y: 900, z: 0, psi: 0, theta: 0, phi: 0, spd: 260, s: 0, camYaw: 0, camPitch: 0, offYaw: 0, offPitch: 0, flagGap: true };
+  }
+
+  // --- ввод мышью ---
+  let mInside = false, mX = 0, mY = 0, freeLook = false, lastCX = 0, lastCY = 0;
+  window.addEventListener('mousemove', e => {
+    const r = fieldWrap.getBoundingClientRect();
+    mInside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    mX = clamp((e.clientX - r.left - r.width / 2) / (r.width / 2), -1, 1);
+    mY = clamp((e.clientY - r.top - r.height / 2) / (r.height / 2), -1, 1);
+    if (freeLook && plane3) {
+      const dx = e.movementX !== undefined ? e.movementX : e.clientX - lastCX;
+      const dy = e.movementY !== undefined ? e.movementY : e.clientY - lastCY;
+      plane3.offYaw += dx * 0.006;
+      plane3.offPitch = clamp(plane3.offPitch - dy * 0.006, -1.2, 1.4);
+    }
+    lastCX = e.clientX; lastCY = e.clientY;
+  });
+  fieldWrap.addEventListener('mousedown', e => {
+    if (e.button === 2 && mode3 && plane3) { freeLook = true; fieldWrap.classList.add('looking'); e.preventDefault(); }
+  });
+  window.addEventListener('mouseup', e => { if (e.button === 2) { freeLook = false; fieldWrap.classList.remove('looking'); } });
+  fieldWrap.addEventListener('contextmenu', e => { if (mode3) e.preventDefault(); });
+  const dz = v => Math.abs(v) < 0.06 ? 0 : Math.sign(v) * (Math.abs(v) - 0.06) / 0.94;
+
+  // --- частицы дыма в 3D ---
+  function emit3(P, B, off, color) {
+    const p = toWorld(P, B, off.x, 0, off.z);
+    particles3.push({ kind: 'smoke', x: p[0], y: p[1], z: p[2], t: 0, life: 3, color, r0: 3.2, grow: 8 });
+  }
+  function emitDamage3(P, B, off, isTail) {
+    const p = toWorld(P, B, off.x, 0, off.z);
+    if (Math.random() < 0.8) {
+      const big = Math.random() < 0.12;
+      particles3.push({ kind: 'dmg', x: p[0], y: p[1], z: p[2], vx: rnd(-30, 30), vy: rnd(-24, 30), vz: rnd(-30, 30), t: 0, life: rnd(2.8, 4),
+        r0: big ? rnd(5, 7) : rnd(2.5, 4.5), grow: big ? rnd(18, 26) : rnd(10, 17), dark: big ? 0 : rnd(0, 25) });
+    }
+    if (!isTail && Math.random() < 0.4) particles3.push({ kind: 'fuel', x: p[0], y: p[1], z: p[2], vx: rnd(-40, 40), vy: rnd(-20, 20), vz: rnd(-40, 40), t: 0, life: rnd(1, 2), r0: rnd(1.2, 2.6) });
+    if (Math.random() < 0.06) particles3.push({ kind: 'spark', x: p[0], y: p[1], z: p[2], vx: rnd(-80, 80), vy: rnd(-80, 80), vz: rnd(-80, 80), t: 0, life: rnd(0.25, 0.55), r0: rnd(1.2, 2.2) });
+  }
+
+  function update3(dt) {
+    for (let i = particles3.length - 1; i >= 0; i--) {
+      const p = particles3[i];
+      p.t += dt;
+      if (p.t >= p.life) { particles3.splice(i, 1); continue; }
+      if (p.vx !== undefined) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (p.kind === 'fuel') p.vy -= 70 * dt;
+        const d = Math.max(0, 1 - dt * 0.9);
+        p.vx *= d; p.vz *= d; if (p.kind !== 'fuel') p.vy *= d;
+      }
+    }
+    for (const s of trail3) s.t += dt;
+    while (trail3.length && trail3[0].t > TRAIL_LIFE) trail3.shift();
+
+    if (!plane3) { idleYaw += dt * 0.07; return; }
+    const P = plane3;
+
+    // «джойстик» мышью: курсор вверх — нос вверх, вправо — поворот вправо. Пока зажата ПКМ — самолёт летит прямо
+    const live = mInside && !freeLook;
+    const sx = live ? dz(clamp(mX * 1.25, -1, 1)) : 0, sy = live ? dz(clamp(mY * 1.25, -1, 1)) : 0;
+    P.theta = clamp(P.theta - sy * 1.05 * dt, -1.3, 1.3);
+    P.psi = wrapA(P.psi + sx * 1.15 * dt);
+    const roll = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    if (roll) P.phi = wrapA(P.phi + roll * 2.6 * dt);                      // A / D — крен крыльями
+    else P.phi = wrapA(P.phi + wrapA(sx * 0.95 - P.phi) * Math.min(1, dt * 3.5));   // иначе — автокрен в повороте
+    const up = keys.KeyW || keys.ArrowUp, down = keys.KeyS || keys.ArrowDown;
+    P.spd += ((260 + (up ? 170 : 0) - (down ? 110 : 0)) - P.spd) * Math.min(1, dt * 2.5);
+
+    const B = basis3(P);
+    const n = Math.max(1, Math.ceil(P.spd * dt / 4));
+    const sdt = dt / n, step = P.spd * sdt;
+    const flagOn = !damaged && smokeMode === 'flag';
+    if (!flagOn) P.flagGap = true;
+    for (let i = 0; i < n; i++) {
+      P.x += B.f[0] * step; P.y += B.f[1] * step; P.z += B.f[2] * step;
+      if (damaged) {
+        emitDamage3(P, B, { x: WING_L.x, z: -34 }, false);
+        emitDamage3(P, B, { x: WING_R.x, z: 34 }, false);
+        emitDamage3(P, B, { x: TAIL.x, z: 0 }, true);
+      } else if (flagOn) {
+        P.s += step;
+        const a = toWorld(P, B, -44, 0, 0), prev = trail3[trail3.length - 1];
+        trail3.push({ x: a[0], y: a[1], z: a[2], rx: B.r[0], ry: B.r[1], rz: B.r[2], s: P.s, t: 0, f: flagKind, brk: P.flagGap || !prev || prev.f !== flagKind });
+        P.flagGap = false;
+      } else {
+        for (const k of MODE_KEYS[smokeMode]) if (smoke[k]) emit3(P, B, { x: OFFS[k].x, z: k === 'left' ? -34 : k === 'right' ? 34 : 0 }, smoke[k]);
+      }
+    }
+    if (P.y < 30) { P.y = 30; P.theta = Math.max(P.theta, 0); }   // земля
+    if (P.y > 4500) P.y = 4500;
+
+    // камера следует за самолётом; ПКМ — свободный обзор (после отпускания возвращается)
+    P.camYaw = wrapA(P.camYaw + wrapA(P.psi - P.camYaw) * Math.min(1, dt * 5));
+    P.camPitch += (P.theta * 0.45 - P.camPitch) * Math.min(1, dt * 4);
+    if (!freeLook) { const k = Math.min(1, dt * 3); P.offYaw -= P.offYaw * k; P.offPitch -= P.offPitch * k; }
+  }
+
+  function drawGround() {
+    const T = 500, R = 14, maxD = R * T;
+    const ix0 = Math.floor(cam.x / T), iz0 = Math.floor(cam.z / T);
+    ctx.lineWidth = 1;
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+      const ix = ix0 + i, iz = iz0 + j;
+      const dist = Math.hypot((ix + 0.5) * T - cam.x, (iz + 0.5) * T - cam.z, cam.y);
+      if (dist > maxD) continue;
+      const poly = clipNear([tc(ix * T, 0, iz * T), tc((ix + 1) * T, 0, iz * T), tc((ix + 1) * T, 0, (iz + 1) * T), tc(ix * T, 0, (iz + 1) * T)]);
+      if (poly.length < 3) continue;
+      const h = hash2(ix, iz);
+      let col = (ix + iz) & 1 ? [74, 122, 58] : [88, 138, 70];
+      if (h > 0.88) col = [138, 124, 76]; else if (h < 0.1) col = [60, 104, 52];
+      const f = clamp((dist - 1800) / (maxD - 1800), 0, 1);
+      const c = `rgb(${Math.round(col[0] + (FOG[0] - col[0]) * f)},${Math.round(col[1] + (FOG[1] - col[1]) * f)},${Math.round(col[2] + (FOG[2] - col[2]) * f)})`;
+      ctx.fillStyle = c; ctx.strokeStyle = c;
+      ctx.beginPath();
+      poly.forEach((q, k) => { const s = pj(q); k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); });
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  function drawClouds() {
+    const C = 2600, cx0 = Math.floor(cam.x / C), cz0 = Math.floor(cam.z / C);
+    ctx.fillStyle = '#ffffff';
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+      const ci = cx0 + i, cj = cz0 + j;
+      if (hash2(ci, cj) < 0.5) continue;
+      const bx = (ci + hash2(ci + 11, cj)) * C, bz = (cj + hash2(ci, cj + 7)) * C;
+      const by = 1500 + hash2(ci + 3, cj + 5) * 700, rr = 220 + hash2(ci + 9, cj + 1) * 260;
+      for (let k = 0; k < 5; k++) {
+        const c = tc(bx + (k - 2) * rr * 0.7, by + (k % 2) * rr * 0.12, bz);
+        if (c[2] < 60) continue;
+        const s = F3 / c[2], R = rr * (1 - Math.abs(k - 2) * 0.15) * s;
+        if (R < 1) continue;
+        ctx.globalAlpha = clamp(1 - (c[2] - 3000) / 6000, 0, 1) * 0.55;
+        ctx.beginPath(); ctx.arc(CX + c[0] * s, CY - c[1] * s, R, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render3() {
+    // камера
+    if (plane3) {
+      const P = plane3;
+      const yaw = P.camYaw + P.offYaw, pit = clamp(P.camPitch + P.offPitch, -1.4, 1.45);
+      const fx = Math.cos(pit) * Math.cos(yaw), fy = Math.sin(pit), fz = Math.cos(pit) * Math.sin(yaw);
+      const D = 330, Hh = 115, L = 40;
+      let cx = P.x - fx * D, cy = P.y - fy * D + Hh, cz = P.z - fz * D;
+      if (cy < 6) cy = 6;
+      setCam(cx, cy, cz, P.x + fx * L, P.y + fy * L, P.z + fz * L);
+    } else {
+      setCam(0, 500, 0, Math.cos(idleYaw) * 100, 500 - 18, Math.sin(idleYaw) * 100);
+    }
+
+    // небо и земля
+    const hy = CY + F3 * (cam.fy / Math.sqrt(Math.max(1e-6, 1 - cam.fy * cam.fy)));
+    const sky = ctx.createLinearGradient(0, hy - 520, 0, hy);
+    sky.addColorStop(0, '#2f6bb5'); sky.addColorStop(1, 'rgb(168,205,232)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, Math.min(H, hy)));
+    ctx.fillStyle = 'rgb(168,205,232)'; ctx.fillRect(0, Math.max(0, hy), W, H);
+    drawGround();
+    drawClouds();
+
+    // всё, что надо рисовать от дальнего к ближнему: дым, лента-флаг, детали самолёта
+    const items = [];
+    for (const p of particles3) {
+      const c = tc(p.x, p.y, p.z);
+      if (c[2] > 20) items.push({ z: c[2], k: 0, p, c });
+    }
+    for (let i = 1; i < trail3.length; i++) {
+      const cur = trail3[i], prev = trail3[i - 1];
+      if (cur.brk) continue;
+      const F = FLAGS[cur.f], len = F.len2d;
+      const u1 = (cur.s % len) / len, u0 = Math.max(0, u1 - (cur.s - prev.s) / len);
+      if (u1 - u0 <= 0.0005) continue;
+      const cL = tc(cur.x - cur.rx * 34, cur.y - cur.ry * 34, cur.z - cur.rz * 34);
+      const cR = tc(cur.x + cur.rx * 34, cur.y + cur.ry * 34, cur.z + cur.rz * 34);
+      const pL = tc(prev.x - prev.rx * 34, prev.y - prev.ry * 34, prev.z - prev.rz * 34);
+      const pR = tc(prev.x + prev.rx * 34, prev.y + prev.ry * 34, prev.z + prev.rz * 34);
+      if (cL[2] < NEAR || cR[2] < NEAR || pL[2] < NEAR || pR[2] < NEAR) continue;
+      items.push({ z: (cL[2] + cR[2] + pL[2] + pR[2]) / 4, k: 1, F, u0, u1, cur, A: pj(pL), B: pj(cL), C: pj(pR) });
+    }
+    let B3 = null, camAbove = true;
+    if (plane3) {
+      const P = plane3; B3 = basis3(P);
+      camAbove = (cam.x - P.x) * B3.u[0] + (cam.y - P.y) * B3.u[1] + (cam.z - P.z) * B3.u[2] > 0;
+      for (const face of MODEL) {
+        if (face.top && !camAbove) continue;
+        if (face.dmg && !damaged) continue;
+        const wp = face.pts.map(q => toWorld(P, B3, q[0], q[1], q[2]));
+        const cc = wp.map(q => tc(q[0], q[1], q[2]));
+        if (cc.some(c => c[2] < NEAR)) continue;
+        let z = 0; for (const c of cc) z += c[2]; z /= cc.length;
+        if (face.kind === 'wing') z += camAbove ? 30 : -30;     // крылья рисуем раньше фюзеляжа, если смотрим сверху
+        z -= (face.bias || 0) * 0.5;
+        items.push({ z, k: 2, face, wp, cc });
+      }
+    }
+    items.sort((a, b) => b.z - a.z);
+
+    for (const it of items) {
+      if (it.k === 0) {
+        const p = it.p, c = it.c, k = p.t / p.life, s = F3 / c[2];
+        let r;
+        if (p.kind === 'dmg') {
+          const g = Math.round(14 + p.dark + k * 95);
+          ctx.globalAlpha = 0.8 * Math.pow(1 - k, 1.3); ctx.fillStyle = `rgb(${g + 4},${g + 1},${Math.max(0, g - 4)})`; r = p.r0 + k * p.grow;
+        } else if (p.kind === 'fuel') {
+          ctx.globalAlpha = 0.8 * (1 - k); ctx.fillStyle = '#e8d98a'; r = p.r0;
+        } else if (p.kind === 'spark') {
+          ctx.globalAlpha = 1 - k; ctx.fillStyle = k < 0.5 ? '#ffd27a' : '#ff7a1f'; r = p.r0;
+        } else {
+          ctx.globalAlpha = 0.85 * (1 - k) * (1 - k * 0.3); ctx.fillStyle = p.color; r = p.r0 + k * p.grow;
+        }
+        ctx.beginPath(); ctx.arc(CX + c[0] * s, CY - c[1] * s, Math.max(0.7, r * s), 0, Math.PI * 2); ctx.fill();
+      } else if (it.k === 1) {
+        const k = it.cur.t / TRAIL_LIFE, F = it.F;
+        const sx = it.u0 * F.w, sw = (it.u1 - it.u0) * F.w;
+        ctx.globalAlpha = 1 * (k < 0.65 ? 1 : (1 - k) / 0.35) * clamp((it.z - 90) / 160, 0, 1);
+        ctx.setTransform((it.B[0] - it.A[0]) / sw, (it.B[1] - it.A[1]) / sw, (it.C[0] - it.A[0]) / F.h, (it.C[1] - it.A[1]) / F.h, it.A[0], it.A[1]);
+        const sw2 = Math.min(sw + 1.6, F.w - sx);
+        ctx.drawImage(F.tex, sx, 0, sw2, F.h, 0, 0, sw2, F.h);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else {
+        const f = it.face, w = it.wp;
+        // нормаль (двусторонняя) → освещение
+        const e1 = [w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]], e2 = [w[2][0] - w[0][0], w[2][1] - w[0][1], w[2][2] - w[0][2]];
+        let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
+        if (n[0] * (cam.x - w[0][0]) + n[1] * (cam.y - w[0][1]) + n[2] * (cam.z - w[0][2]) < 0) n = n.map(v => -v);
+        let base = f.col;
+        if (f.col2) { const up = n[0] * B3.u[0] + n[1] * B3.u[1] + n[2] * B3.u[2]; if (up < 0) base = f.col2; }
+        const li = f.kind === 'decal' || f.kind === 'prop' ? 1 : 0.5 + 0.55 * Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]);
+        const dm = damaged && !f.dmg && f.kind !== 'decal' ? 0.62 : 1;
+        ctx.globalAlpha = f.alpha || 1;
+        ctx.fillStyle = `rgb(${Math.min(255, base[0] * li * dm) | 0},${Math.min(255, base[1] * li * dm) | 0},${Math.min(255, base[2] * li * dm) | 0})`;
+        ctx.beginPath();
+        it.cc.forEach((c, i) => { const s = pj(c); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); });
+        ctx.closePath(); ctx.fill();
+        if (f.kind === 'body' || f.kind === 'canopy' || f.kind === 'fin') { ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 0.6; ctx.stroke(); }
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    if (plane3) {
+      // прицел: центр экрана и курсор
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(CX, CY, 16, 0, Math.PI * 2); ctx.stroke();
+      if (mInside && !freeLook) {
+        const px = CX + mX * CX, py = CY + mY * CY;
+        ctx.strokeStyle = 'rgba(120,230,255,.8)';
+        ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(px, py); ctx.stroke();
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.font = '13px "Segoe UI", Arial, sans-serif'; ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(8,12,17,.6)'; ctx.fillRect(W - 170, H - 48, 160, 38);
+      ctx.fillStyle = '#dbe6f0';
+      ctx.fillText(t('alt') + ': ' + Math.round(plane3.y), W - 18, H - 31);
+      ctx.fillText(t('spd') + ': ' + Math.round(plane3.spd), W - 18, H - 15);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  /* ===================== общее ===================== */
+  function setHint() { hint.innerHTML = flying() ? t(mode3 ? 'hint3d' : 'hint') : ''; }
+  function updateStartBtn() {
+    startBtn.textContent = flying() ? t('cancel') : t('start');
+    startBtn.classList.toggle('cancel', flying());
+    fieldWrap.classList.toggle('fly3', mode3 && !!plane3);
+  }
+  function clearAll() { particles = []; trail2 = []; particles3 = []; trail3 = []; }
+
+  function start() {
+    clearAll();
+    if (mode3) plane3 = newPlane3(); else plane = { x: W / 2, y: H / 2, a: 0, spd: 190, av: 0, s: 0, flagGap: true };
+    setHint(); updateStartBtn();
+  }
+  // «Отмена»: поле как в самом начале — без самолёта и без дыма
+  function cancel() {
+    plane = null; plane3 = null; freeLook = false;
+    fieldWrap.classList.remove('looking');
+    clearAll();
+    for (const k in keys) keys[k] = false;
+    setHint(); updateStartBtn();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (mode3) { update3(dt); render3(); } else { update2(dt); render2(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.addEventListener('keydown', e => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
+    if (GAME_KEYS.has(e.code)) {
+      keys[e.code] = true;
+      if (flying() && e.code.startsWith('Arrow')) e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; freeLook = false; fieldWrap.classList.remove('looking'); });
+
+  // «Начать» ⇄ «Отмена»
+  startBtn.addEventListener('click', () => { flying() ? cancel() : start(); startBtn.blur(); });
+
+  // переключатель «Повреждённый самолёт»
+  const dmgToggle = document.getElementById('dmgToggle');
+  const dmgState = document.getElementById('dmgState');
+  const updateDmgState = () => { dmgState.textContent = t(damaged ? 'stOn' : 'stOff'); };
+  dmgToggle.addEventListener('change', () => { damaged = dmgToggle.checked; updateDmgState(); });
+
+  // переключатель 2D / 3D поле
+  const dimToggle = document.getElementById('dimToggle');
+  const dimState = document.getElementById('dimState');
+  const updateDimState = () => { dimState.textContent = mode3 ? '3D' : '2D'; };
+  dimToggle.addEventListener('change', () => {
+    const was = flying();
+    cancel();
+    mode3 = dimToggle.checked;
+    updateDimState();
+    if (was) start();           // если самолёт летел — продолжаем полёт уже в новом режиме
+    else { setHint(); updateStartBtn(); }
+  });
+
+  hooks.push(setHint, updateStartBtn, updateDmgState, updateDimState);
+
+  /* ---------- Чат: три игрока в начале пишут по одному HEX-цвету ---------- */
+  const chatLog = document.querySelector('.chat-log');
+  [
+    ['Sokol_Ivanych', '#7094FF'],
+    ['Shmel_42',      '#006B07'],
+    ['Kapitan_Mig',   '#FFD4A3'],
+  ].forEach(([nick, hex]) => {
+    const row = document.createElement('div');
+    row.className = 'msg';
+    const b = document.createElement('b');
+    b.textContent = nick + ': ';
+    row.append(b, document.createTextNode(hex));
+    chatLog.appendChild(row);
+  });
+
+  applyLang('en');   // по умолчанию — английский
+})();
+</script>
+</body>
+</html>
